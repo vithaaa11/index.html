@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D ASCII Christmas Tree &amp; Wish Card</title>
+  <style>
+    /* =========================================================================
+       BASE & RESET (Zero external dependencies, pure system fonts)
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #060913;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Full-viewport fixed canvas */
+    #treeCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+      background: #060913;
+    }
+
+    /* Subtle dark atmospheric vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 44%, rgba(6, 9, 19, 0) 40%, rgba(3, 5, 11, 0.56) 82%, rgba(2, 3, 7, 0.9) 100%);
+    }
+
+    /* Top-left status badge */
+    .status-badge {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      background: rgba(12, 18, 30, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: #6ee7b7;
+      pointer-events: none;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+      animation: dotPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    /* =========================================================================
+       BOTTOM GLASSMORPHISM CONTROL BAR (backdrop-filter kept OFF when closed)
+       ========================================================================= */
+    .control-bar-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 10;
+      padding: 10px 12px 16px;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .control-bar {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 1140px;
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: rgba(10, 15, 26, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+    }
+
+    .ctrl-field {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .ctrl-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    .ctrl-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: #e2e8f0;
+      min-width: 24px;
+    }
+
+    .ctrl-input {
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.92);
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ctrl-input:focus {
+      border-color: #34d399;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
+    }
+
+    .ctrl-input.letter-box {
+      width: 40px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: #6ee7b7;
+    }
+
+    .ctrl-input.msg-box {
+      width: 170px;
+      padding: 0 10px;
+      color: #fde68a;
+      letter-spacing: 0.04em;
+    }
+
+    .ctrl-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 82px;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .ctrl-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 10px rgba(74, 222, 128, 0.85);
+      cursor: pointer;
+    }
+
+    .ctrl-range::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: none;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 10px rgba(74, 222, 128, 0.85);
+      cursor: pointer;
+    }
+
+    .ctrl-btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(30, 41, 59, 0.78);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: transform 0.12s ease, background 0.18s ease, opacity 0.18s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(51, 65, 85, 0.92);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    .ctrl-btn.is-off {
+      opacity: 0.5;
+    }
+
+    .btn-snow {
+      background: rgba(14, 165, 233, 0.18);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+    }
+
+    .btn-code {
+      background: rgba(139, 92, 246, 0.18);
+      border-color: rgba(167, 139, 250, 0.35);
+      color: #ddd6fe;
+    }
+
+    .btn-replay {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(251, 191, 36, 0.38);
+      color: #fde68a;
+    }
+
+    .btn-wish {
+      background: linear-gradient(135deg, #be123c 0%, #d97706 100%);
+      border-color: rgba(253, 224, 71, 0.65);
+      color: #fffbeb;
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.35), 0 0 8px rgba(251, 191, 36, 0.25);
+      animation: roseGoldPulse 2.8s ease-in-out infinite;
+    }
+
+    .btn-wish:hover {
+      background: linear-gradient(135deg, #e11d48 0%, #f59e0b 100%);
+    }
+
+    @keyframes roseGoldPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.35), 0 0 16px rgba(225, 29, 72, 0.35);
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(251, 191, 36, 0), 0 0 24px rgba(251, 191, 36, 0.55);
+      }
+    }
+
+    /* =========================================================================
+       READ-ONLY HOLIDAY ENVELOPE & WISH CARD OVERLAY (z-index: 20)
+       ========================================================================= */
+    .envelope-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+      background: radial-gradient(circle at 50% 48%, rgba(6, 9, 19, 0.62) 0%, rgba(2, 4, 9, 0.9) 100%);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      pointer-events: none;
+    }
+
+    .envelope-overlay.is-open-overlay {
+      display: flex;
+      pointer-events: auto;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* Username Unlock Card */
+    .unlock-card {
+      width: min(92vw, 410px);
+      padding: 26px 24px 22px;
+      border-radius: 18px;
+      background: rgba(10, 15, 26, 0.95);
+      border: 1.5px solid rgba(234, 179, 8, 0.5);
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.78), 0 0 36px rgba(234, 179, 8, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 12;
+    }
+
+    .unlock-card.is-hidden,
+    .envelope-view.is-hidden {
+      display: none;
+    }
+
+    .unlock-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #fde047;
+    }
+
+    .unlock-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: #fffbeb;
+      line-height: 1.25;
+    }
+
+    .unlock-sub {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+
+    .unlock-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .unlock-input-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .unlock-at {
+      position: absolute;
+      left: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fde047;
+      pointer-events: none;
+    }
+
+    .unlock-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px 0 28px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.96);
+      color: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .unlock-input:focus {
+      border-color: #fde047;
+      box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.18);
+    }
+
+    .unlock-submit-btn {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(253, 224, 71, 0.65);
+      background: linear-gradient(135deg, #be123c 0%, #d97706 100%);
+      color: #fffbeb;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, filter 0.18s ease;
+    }
+
+    .unlock-submit-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .unlock-submit-btn:active {
+      transform: scale(0.96);
+    }
+
+    .unlock-feedback {
+      font-size: 12px;
+      line-height: 1.5;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .unlock-feedback.is-visible {
+      display: flex;
+    }
+
+    .unlock-default-btn {
+      padding: 6px 14px;
+      border-radius: 9999px;
+      border: 1px solid rgba(253, 224, 71, 0.45);
+      background: rgba(251, 191, 36, 0.16);
+      color: #fef08a;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+
+    .unlock-default-btn:hover {
+      background: rgba(251, 191, 36, 0.28);
+    }
+
+    .unlock-close-link {
+      align-self: center;
+      margin-top: 2px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    .unlock-close-link:hover {
+      color: #e2e8f0;
+    }
+
+    /* 3D Opening Envelope Stage */
+    .envelope-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .envelope-stage {
+      perspective: 1400px;
+      width: min(92vw, 430px);
+      min-height: 290px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .envelope {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      height: 260px;
+      transform-style: preserve-3d;
+      cursor: pointer;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .envelope:hover:not(.is-opened) {
+      transform: translateY(-4px) scale(1.015);
+    }
+
+    .env-back {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      background:
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.015) 0px, rgba(255, 255, 255, 0.015) 2px, transparent 2px, transparent 6px),
+        linear-gradient(145deg, #4f0e1f 0%, #340814 55%, #22040c 100%);
+      border: 1.5px solid rgba(234, 179, 8, 0.52);
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.78), 0 0 42px rgba(190, 18, 60, 0.25), inset 0 0 32px rgba(0, 0, 0, 0.55);
+      z-index: 1;
+    }
+
+    /* Strictly read-only cream/ivory gold-trimmed wish card */
+    .wish-card {
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      bottom: 14px;
+      min-height: 232px;
+      border-radius: 12px;
+      padding: 20px 22px 18px;
+      background: radial-gradient(circle at 50% 0%, #fffdf5 0%, #f8eed9 68%, #f1e1c1 100%);
+      color: #2c1e14;
+      border: 2px solid #d4af37;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 0 0 4px rgba(255, 250, 235, 0.92), inset 0 0 0 5px rgba(212, 175, 55, 0.45);
+      z-index: 2;
+      transform: translateY(0) scale(0.94);
+      opacity: 0.98;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: default;
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.6s ease;
+    }
+
+    .envelope.is-opened .wish-card {
+      transform: translateY(-92px) scale(1.06);
+      z-index: 6;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.72), 0 0 36px rgba(234, 179, 8, 0.28), inset 0 0 0 4px rgba(255, 250, 235, 0.95), inset 0 0 0 5px rgba(212, 175, 55, 0.6);
+    }
+
+    .card-kicker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #92400e;
+    }
+
+    .card-divider {
+      height: 1px;
+      margin: 8px 0 12px;
+      background: linear-gradient(90deg, transparent 0%, rgba(212, 175, 55, 0.85) 50%, transparent 100%);
+    }
+
+    .card-recipient {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 20px;
+      font-weight: 700;
+      color: #451a03;
+      margin-bottom: 10px;
+    }
+
+    .card-message {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 14px;
+      line-height: 1.62;
+      color: #3f2e21;
+      user-select: text;
+    }
+
+    .card-footer-row {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(180, 83, 9, 0.2);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-date {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(146, 64, 14, 0.78);
+    }
+
+    .card-sender {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 14px;
+      font-weight: 700;
+      color: #78350f;
+      text-align: right;
+    }
+
+    .env-pocket {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      overflow: hidden;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .env-pocket::before,
+    .env-pocket::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    .env-pocket::before {
+      background: linear-gradient(125deg, #6f142b 0%, #4b0c1c 100%);
+      clip-path: polygon(0 0, 52% 52%, 0 100%);
+    }
+
+    .env-pocket::after {
+      background: linear-gradient(235deg, #641126 0%, #420917 100%);
+      clip-path: polygon(100% 0, 48% 52%, 100% 100%);
+    }
+
+    .env-bottom {
+      position: absolute;
+      inset: 0;
+      border-radius: 0 0 14px 14px;
+      background: linear-gradient(180deg, #5d0f23 0%, #3d0815 100%);
+      clip-path: polygon(0 100%, 50% 46%, 100% 100%);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .env-gold-border {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      border: 1.5px solid rgba(234, 179, 8, 0.58);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .env-to-label {
+      position: absolute;
+      bottom: 20px;
+      left: 16px;
+      right: 16px;
+      text-align: center;
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 14px;
+      font-weight: 700;
+      color: rgba(254, 240, 138, 0.92);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+      z-index: 6;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .envelope.is-opened .env-to-label {
+      opacity: 0;
+    }
+
+    .env-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 58%;
+      border-top-left-radius: 14px;
+      border-top-right-radius: 14px;
+      background: linear-gradient(180deg, #7d1831 0%, #520d1f 100%);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      transform: rotateX(0deg);
+      backface-visibility: hidden;
+      z-index: 5;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.42));
+      transition: transform 0.72s cubic-bezier(0.32, 0.08, 0.24, 1), z-index 0s linear 0.32s;
+    }
+
+    .envelope.is-opened .env-flap {
+      transform: rotateX(180deg);
+      z-index: 1;
+    }
+
+    .wax-seal {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(1);
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 2px solid rgba(254, 240, 138, 0.88);
+      background: radial-gradient(circle at 32% 30%, #fef08a 0%, #eab308 40%, #a16207 84%, #713f12 100%);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 18px rgba(234, 179, 8, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      color: #5a3208;
+      cursor: pointer;
+      z-index: 7;
+      transition: transform 0.35s ease, opacity 0.3s ease;
+    }
+
+    .wax-seal:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    .envelope.is-opened .wax-seal {
+      transform: translate(-50%, -50%) scale(0.35);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay-actions {
+      margin-top: 38px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .overlay-hint {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: rgba(253, 230, 138, 0.88);
+      text-align: center;
+    }
+
+    .overlay-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .ov-btn {
+      padding: 8px 15px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(12, 18, 30, 0.88);
+      color: #f1f5f9;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+
+    .ov-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(251, 191, 36, 0.55);
+    }
+
+    .ov-btn:active {
+      transform: scale(0.96);
+    }
+
+    .copy-toast {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: #6ee7b7;
+      min-height: 16px;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .copy-toast.show {
+      opacity: 1;
+    }
+
+    @media (max-width: 640px) {
+      .control-bar {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .ctrl-input.msg-box {
+        width: 135px;
+      }
+      .envelope {
+        height: 240px;
+      }
+      .envelope.is-opened .wish-card {
+        transform: translateY(-74px) scale(1.02);
+        padding: 16px 16px 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Full-viewport 3D Canvas -->
+  <canvas id="treeCanvas" aria-label="3D Spinning ASCII Christmas Tree"></canvas>
+
+  <!-- Atmospheric Vignette -->
+  <div class="vignette"></div>
+
+  <!-- Top-left Status Badge -->
+  <div class="status-badge">
+    <span class="status-dot"></span>
+    <span>tree_3d.py</span>
+    <span id="stageText" style="color: #94a3b8;">&bull; 01 star_drop</span>
+  </div>
+
+  <!-- Bottom Glassmorphism Control Bar -->
+  <div class="control-bar-wrap">
+    <div class="control-bar">
+      <div class="ctrl-group">
+        <div class="ctrl-field">
+          <label class="ctrl-label" for="letterInput">Letter</label>
+          <input id="letterInput" class="ctrl-input letter-box" type="text" maxlength="1" value="X" aria-label="Tree letter" />
+        </div>
+
+        <div class="ctrl-field">
+          <label class="ctrl-label" for="heightSlider">Height <span id="heightVal" class="ctrl-val">18</span></label>
+          <input id="heightSlider" class="ctrl-range" type="range" min="12" max="24" step="1" value="18" />
+        </div>
+
+        <div class="ctrl-field">
+          <label class="ctrl-label" for="messageInput">Message</label>
+          <input id="messageInput" class="ctrl-input msg-box" type="text" maxlength="28" value="MERRY CHRISTMAS" />
+        </div>
+
+        <div class="ctrl-field">
+          <label class="ctrl-label" for="speedSlider">Speed <span id="speedVal" class="ctrl-val">1.0x</span></label>
+          <input id="speedSlider" class="ctrl-range" type="range" min="0" max="2.5" step="0.1" value="1.0" />
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <button id="snowToggleBtn" class="ctrl-btn btn-snow" type="button">&#10052; Snow</button>
+        <button id="codeToggleBtn" class="ctrl-btn btn-code" type="button">&lt;/&gt; Code BG</button>
+        <button id="replayIntroBtn" class="ctrl-btn btn-replay" type="button">&#8634; Replay</button>
+        <button id="openWishBtn" class="ctrl-btn btn-wish" type="button">&#9993; Open Wish Card</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Personalized Username Unlock & Read-Only 3D Envelope Overlay -->
+  <div id="envelopeOverlay" class="envelope-overlay" aria-hidden="true">
+    <!-- Step 1: Username Unlock Card -->
+    <div id="unlockCard" class="unlock-card">
+      <div class="unlock-kicker">&#10022; Private Holiday Card &#10022;</div>
+      <h2 class="unlock-title">Unlock Your Holiday Wish</h2>
+      <p class="unlock-sub">Enter your Instagram username (with or without &ldquo;@&rdquo;) to unlock your wish.</p>
+
+      <div class="unlock-input-row">
+        <div class="unlock-input-wrap">
+          <span class="unlock-at">@</span>
+          <input id="usernameInput" class="unlock-input" type="text" placeholder="shamalaadeevi" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Enter your Instagram username" />
+        </div>
+        <button id="unlockBtn" class="unlock-submit-btn" type="button">Unlock Wish</button>
+      </div>
+
+      <div id="unlockFeedback" class="unlock-feedback" role="status">
+        <span>We couldn&apos;t find that username on the list. Double-check your spelling, or open the general holiday wish below.</span>
+        <button id="openDefaultWishBtn" class="unlock-default-btn" type="button">View General Holiday Wish</button>
+      </div>
+
+      <button id="unlockCloseBtn" class="unlock-close-link" type="button">&#10005; Close &amp; Back to Tree</button>
+    </div>
+
+    <!-- Step 2: 3D Dark Crimson Gold-Foil Opening Envelope -->
+    <div id="envelopeView" class="envelope-view is-hidden">
+      <div class="envelope-stage">
+        <div id="envelope" class="envelope" role="button" tabindex="0" aria-label="Click to open holiday wish card">
+          <div class="env-back"></div>
+
+          <!-- Strictly Read-Only Cream/Ivory Gold-Trimmed Wish Card -->
+          <div id="wishCard" class="wish-card">
+            <div>
+              <div class="card-kicker-row">
+                <span>Season&apos;s Greetings</span>
+                <span>&#10022; &#10052; &#10022;</span>
+              </div>
+              <div class="card-divider"></div>
+              <div id="cardRecipient" class="card-recipient"></div>
+              <p id="cardMessage" class="card-message"></p>
+            </div>
+            <div class="card-footer-row">
+              <span id="cardDate" class="card-date"></span>
+              <span id="cardSender" class="card-sender"></span>
+            </div>
+          </div>
+
+          <div class="env-pocket"></div>
+          <div class="env-bottom"></div>
+          <div class="env-gold-border"></div>
+          <div id="envToLabel" class="env-to-label"></div>
+          <div class="env-flap"></div>
+
+          <button id="waxSealBtn" class="wax-seal" type="button" aria-label="Break golden wax seal">&#10052;</button>
+        </div>
+      </div>
+
+      <div class="overlay-actions">
+        <p id="overlayHint" class="overlay-hint">Click the golden wax seal to open your card</p>
+        <div class="overlay-btn-row">
+          <button id="tryAnotherBtn" class="ov-btn" type="button">&larr; Try Another Name</button>
+          <button id="replayEnvelopeBtn" class="ov-btn" type="button">&#8634; Replay Envelope</button>
+          <button id="copyWishBtn" class="ov-btn" type="button">&#10697; Copy Wish</button>
+          <button id="closeOverlayBtn" class="ov-btn" type="button">&#10005; Close &amp; Back to Tree</button>
+        </div>
+        <div id="copyToast" class="copy-toast">Wish copied to clipboard!</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =====================================================================
+      // CUSTOM WISH OVERRIDES & READ-ONLY CARD CONFIG
+      // Keys in CUSTOM_WISHES should be lowercase Instagram handles without "@".
+      // =====================================================================
+      const CUSTOM_WISHES = {
+        "aghii_akm": "Out of all the little lights on this tree, yours has a warmth all its own. Thank you for the laughter, the quiet comfort, and the genuine kindness you bring into every room. May this Christmas hold you gently and open the new year with bright mornings, answered prayers, and every happiness you deserve."
+      };
+
+      const WISH_CARD_CONFIG = {
+        sender: "\u2014 h.vitaaa",
+        signatureDate: "December 24, 2026",
+        defaultRecipient: "Dear Friend,",
+        defaultMessage: "Wishing you a Christmas filled with warm light, gentle snow, and moments that sparkle bright. May the new year bring peace, laughter, and everything your heart hopes for."
+      };
+
+      // 22-wish holiday pool for deterministic selection
+      const WISH_POOL = [
+        "May this Christmas wrap you in quiet warmth, twinkling lights, and the gentle comfort of knowing how truly appreciated you are. Here is to a luminous year ahead.",
+        "Wishing you a season sparkling with small miracles\u2014warm drinks, late-night laughter, cozy moments, and every dream finding its way home to you.",
+        "May every star glowing over winter skies remind you of the light you bring into the world. Wishing you peace, joy, and a gentle new beginning.",
+        "Sending you a pocketful of golden light and festive cheer. May December feel cozy, your heart feel light, and the coming year treat you with endless kindness.",
+        "Here is to slowing down, soaking in the magic of the holidays, and stepping into the new year with courage, curiosity, and a smile that stays.",
+        "May your days be merry, your nights be calm, and your heart be full of the warmth that only good memories and bright hope can bring.",
+        "Like garlands winding around a glowing tree, may joy, laughter, and unexpected blessings weave themselves gently through every month of your new year.",
+        "Wishing you a holiday season painted in soft gold and evergreen\u2014peaceful moments when you need rest, and dazzling sparks whenever you chase your dreams.",
+        "May you feel surrounded by warmth even on the quietest winter nights. Thank you for being part of this little corner of the world\u2014Merry Christmas!",
+        "Here is to fresh chapters, kind surprises, and dreams that bloom brighter than holiday lights. May your Christmas be gentle and truly unforgettable.",
+        "May the magic of the season hush every worry and fill your space with music, warmth, and the sweet promise of brighter mornings ahead.",
+        "Wishing you unhurried mornings, favorite songs on repeat, people who make you laugh until it hurts, and a new year overflowing with grace.",
+        "May every wish you whisper beneath the twinkling lights find wings this season. Wishing you love, health, and radiant happiness all year long.",
+        "Sending warm wishes straight from under the digital pine! May your holidays be rich with laughter, good company, and cozy little triumphs.",
+        "May this winter bring clarity to your path, lightness to your shoulders, and a thousand reasons to smile when you look back on 2026.",
+        "Here is to staying gold, shining softly, and never forgetting how far you have come. Wishing you the warmest, brightest Christmas!",
+        "May your holiday be woven with comfort, your mind find gentle rest, and your new year open doors you have been hoping to walk through.",
+        "Wishing you a season of soft glow and bright wonder\u2014may every day ahead hold a small spark of joy just waiting to be noticed.",
+        "Like fresh snow turning the ordinary into something magical, may this Christmas bring a peaceful reset and renewed joy to everything you do.",
+        "Thank you for bringing your own unique spark into the feed this year. May your holidays be cozy, joyful, and deeply blessed.",
+        "May your home stay warm, your playlists stay cozy, and every quiet evening this December bring you a little closer to what makes you happiest.",
+        "Wishing you crisp winter air, bright mornings, loyal friends, and a sparkling new year full of stories worth telling."
+      ];
+
+      // Embedded usernames from following.html (h.vitaaa's following list)
+      const FOLLOWERS_LIST = [
+        "shamalaadeevi", "iak", "shini0604_", "siri.xanderr", "phupm", "kostrovakamilla", "mnijungkook", "_rthere",
+        "vans.clicks", "blustar.t", "ctnlaz__", "rao.official.lingesh", "miss.kinder.joy", "_jenixx__23",
+        "uthara__unnikrishnan", "_jaredhuseby", "jonymlee", "haarini__20", "eelinaa__.11", "vinxsh2508",
+        "harchanasanthiran19", "hervind.raj", "seanfenggggg", "plantfuture", "anirudhofficial", "dar.r_05",
+        "anisleeyana", "abhyankkar", "priyadarshini.seetha", "nuwosidi", "shien003", "elusthetic", "aghii_akm",
+        "ashh._vin", "rohitsaraf", "afiqz.01", "_iamsanjittt_", "_.munaaa.r_", "_roshini1301", "thiii.x26",
+        "janzsu", "iam_rishikanth", "itz_the.guru", "_schini._", "major_rs_sambyal", "yathisraa_",
+        "reetafashionmalaysia", "frhnani.j", "shaliny311", "5635jeev", "kou__home", "pathma.piriyan.27",
+        "gogulan_muthurajah", "urfavnuyx", "saahilyan", "mugunthaa_vk", "kirtisha06", "iamkishyean",
+        "cvagal_2122", "jaimunis_01", "pavv._xx", "nisahthiagurajan", "its_.tsyaa", "_sha._zz", "neysah_2510",
+        "tuwwaa._", "perbayuipgktb", "_k.marsha1612", "pandyypau", "abhishek22_kumar", "vedaantmadhavan",
+        "kausalya1103", "siamalasm", "ariffakhiraa", "capyybaraholic_", "itzme_damien_", "mitsuki.miasa",
+        "_rignes_", "byethnly", "christie_0426", "shaliniajithkumar2022", "silambarasantrofficial", "pttymess",
+        "nivinpaulyactor", "keshniiii__", "ayshh.minivlog", "jhonsenyang", "wawlflouwer", "_huiennnn",
+        "qistinamsyara", "24_vaishpraga", "threeyampaghee_kalithasan", "heefaree", "nithi_60", "sarvatha_26",
+        "pavaatharani_", "ilak.ss", "frisimn", "ilhmnha.__", "l0vleni", "_iam_taran", "_ahraveenthan_",
+        "mathu_ganesh_2705", "sobini0103", "sweana_05", "ashrfts", "jungjvnwon", "mamacitx_", "riz.mysrh__",
+        "haniizmy", "mrymjmilh", "sarasguna933", "dinesh_mohan06", "chi_xl11", "kxuthxm06_", "just__ruban",
+        "aaranie_collections", "darishinyi_gobu", "mrishika_18", "n.karmillaa", "_.swatyyyy",
+        "priyasribatumalai07", "la.nxsahh.cherie", "hindran_sivakumaran", "lifeof._sha", "arijitsingh",
+        "yixuan0415_", "nyra.silk.sareeshq", "__imnnnh", "ameelyaa._", "kalairasii_", "_preyenka",
+        "nurmxhirh_", "rajshanthiru", "mia.ninie", "ilikeslander", "bts.bighitofficial", "ligesh_raj",
+        "goofygenchess", "maniymoly_velukumaran", "sri_sharmilaa2001", "khushalaa", "kugannraaj", "__pearlytan",
+        "sakkthivel_m", "im_durgxsh", "bavannn._", "diinaa11_75", "simeon_0230", "nushaal_siva",
+        "srishdhu.nxir_", "fiq_ah05", "md.mizzzn", "matchalatte__.__", "jas.4mine", "daniel.__.zhou",
+        "devaashiny_2410", "eshvaa.priv_", "jivensekar", "ashwina_saravana", "harini._.sara", "vitophile_",
+        "__yxuann__", "xyuu654", "roshan_twx1", "harsshini._", "yyyyyanaaa", "tzelen._.06", "_.kwhatever",
+        "kogilxvxnx_2811", "agustd", "j.m", "uarmyhope", "rkive", "priyadharshinie__", "sharvhin20",
+        "miss_mc87", "fatm4._06", "mrddhiah", "shivaneswari", "tharan_boy_is_here_", "vaathiyar._",
+        "ranjitha_selvarajan", "yxsh_21", "anissfnzm", "iamsancana1009", "nishfq", "nnadddzr", "thv",
+        "hafizzatulakhma", "me_ow.at", "xuanxuan_3005", "jin", "s__shivanya_", "nabilladnann", "zrssofea",
+        "tnsyfka", "flowerrysss___", "annrrlhdyhz", "_nfysaa", "naslenofficial", "husnm06",
+        "chilioildumplings._", "daniel.azahar", "zalikhalisha", "tinagaran_chinniah", "__siva_1208",
+        "vilaa_shinii", "surendran01", "thelaga_mani", "nsymiey_", "arjun_erigaisi", "logeswary_batumalai",
+        "navinxx_", "pragg_chess", "zalrifx", "shahirahzndn_", "minzyyq", "_.tanwaner._", "chin4yong3",
+        "dhanya.dv", "_vaneswari_", "maryln_1117", "sudxr_shxnx03", "_juriana_ju", "aenmizz", "lywinnnnn",
+        "pavinn._11", "gunalannarayanan", "husnxrodzi", "victorchun_0618", "___jiaxxinn", "shameta2311",
+        "estherwong985", "zaimieeeeee", "niythilan_11", "kirthikkkumarisan31", "malliga_2705",
+        "gukesh.official", "4dib4h._", "b4lloka", "najmieoo", "lueur_bouton", "mvthannn__", "_kieyaazzz_",
+        "_piriya_26", "sharvina_sree", "aien.yiana", "miqha_00", "dinishvar05", "ruban_muniandy",
+        "kameleswary_nantha_kumar", "dhanushrii_0103", "elvaling19", "mh.5325_", "divyasree_118",
+        "shubaashan.official", "msannn_653", "h.shini_", "k_alaivanimunusamy_", "cool__379", "as.mieyaziz_",
+        "joyceki0126", "ramya11___", "aiyiinieeee", "prttypinterest", "atiqahhhbatreesya", "octa_candace",
+        "janany_mannathan", "dharani_2006", "nikk_815", "mandy.jch", "q2yy.__", "henrylaw1124",
+        "afiqfarhan_001", "theiv0830", "meenatchinutrition", "iam_siva23", "methnaa_", "vicki_liew.ys",
+        "taarrani_murthy", "amrlmuadzim", "jh__weiii", "nutellaaa.3105", "jiashiinn", "priscillawongsy",
+        "elamathigunalan", "itsyugi_05", "_nrnamrh", "sfynvv", "ashwinaperumal29", "__jessicalzx__0630",
+        "yuvaraj_tamilarasan", "shaliniganasan_24", "devbiniraj_0046", "ashaaryn", "ahwenn_05", "luvvsyfka",
+        "vhieshvaavinosshan", "evellyn.yi", "tanisha_thiagarajan", "ainunrosyveilll", "nevaa_0611",
+        "manishaa_2012", "harishni._", "__.syaznn", "xuan_y.29", "yeetenggg_1120", "lhuiru_", "uncle.j.a.y",
+        "_thivyssa_9375", "lanxi_0623", "sarah_deejaa", "vishaalgoby", "kareshma_segaran", "premilaa_14",
+        "nradlynnn", "tina_grace6", "connie_y.w", "acapturuuu", "privi_sri", "matcharonniki",
+        "aunikhadijah_", "navasureas", "nanthni_._", "y_tian0503", "mandywmh1003", "elavarasi_thamilthasan",
+        "gugenthirn", "gracengu_1013", "_.shafyqah", "maithiliy_", "balqisuss", "sudhesh_gopal", "jnmalin",
+        "_ilaakkiyaa_", "pavithrra_naicker", "its_msshi", "darvina.nair"
+      ];
+
+      // Normalized lookup map (lowercase handle -> canonical handle)
+      const FOLLOWERS_MAP = new Map();
+      for (let i = 0; i < FOLLOWERS_LIST.length; i++) {
+        const handle = FOLLOWERS_LIST[i];
+        FOLLOWERS_MAP.set(handle.toLowerCase(), handle);
+      }
+
+      function hashUsername(str) {
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return Math.abs(h);
+      }
+
+      function getWishForUsername(handle) {
+        const key = String(handle || "").trim().replace(/^@+/, "").toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(CUSTOM_WISHES, key)) {
+          return CUSTOM_WISHES[key];
+        }
+        return WISH_POOL[hashUsername(key) % WISH_POOL.length];
+      }
+
+      function initApp() {
+        try {
+          const canvas = document.getElementById("treeCanvas");
+          if (!canvas) return;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+
+          const letterInput = document.getElementById("letterInput");
+          const heightSlider = document.getElementById("heightSlider");
+          const heightVal = document.getElementById("heightVal");
+          const speedSlider = document.getElementById("speedSlider");
+          const speedVal = document.getElementById("speedVal");
+          const messageInput = document.getElementById("messageInput");
+          const snowToggleBtn = document.getElementById("snowToggleBtn");
+          const codeToggleBtn = document.getElementById("codeToggleBtn");
+          const replayIntroBtn = document.getElementById("replayIntroBtn");
+          const openWishBtn = document.getElementById("openWishBtn");
+          const stageText = document.getElementById("stageText");
+
+          const envelopeOverlay = document.getElementById("envelopeOverlay");
+          const unlockCard = document.getElementById("unlockCard");
+          const usernameInput = document.getElementById("usernameInput");
+          const unlockBtn = document.getElementById("unlockBtn");
+          const unlockFeedback = document.getElementById("unlockFeedback");
+          const openDefaultWishBtn = document.getElementById("openDefaultWishBtn");
+          const unlockCloseBtn = document.getElementById("unlockCloseBtn");
+
+          const envelopeView = document.getElementById("envelopeView");
+          const envelope = document.getElementById("envelope");
+          const waxSealBtn = document.getElementById("waxSealBtn");
+          const wishCard = document.getElementById("wishCard");
+          const envToLabel = document.getElementById("envToLabel");
+          const cardRecipient = document.getElementById("cardRecipient");
+          const cardMessage = document.getElementById("cardMessage");
+          const cardDate = document.getElementById("cardDate");
+          const cardSender = document.getElementById("cardSender");
+          const overlayHint = document.getElementById("overlayHint");
+          const tryAnotherBtn = document.getElementById("tryAnotherBtn");
+          const replayEnvelopeBtn = document.getElementById("replayEnvelopeBtn");
+          const copyWishBtn = document.getElementById("copyWishBtn");
+          const closeOverlayBtn = document.getElementById("closeOverlayBtn");
+          const copyToast = document.getElementById("copyToast");
+
+          if (cardRecipient) cardRecipient.textContent = WISH_CARD_CONFIG.defaultRecipient;
+          if (cardMessage) cardMessage.textContent = WISH_CARD_CONFIG.defaultMessage;
+          if (cardDate) cardDate.textContent = WISH_CARD_CONFIG.signatureDate;
+          if (cardSender) cardSender.textContent = WISH_CARD_CONFIG.sender;
+          if (envToLabel) envToLabel.textContent = "For: A Special Friend";
+
+          const state = {
+            w: window.innerWidth || 1280,
+            h: window.innerHeight || 720,
+            dpr: Math.min(window.devicePixelRatio || 1, 1.5),
+            letter: "X",
+            treeLevels: 18,
+            speed: 1.0,
+            message: "MERRY CHRISTMAS",
+            showSnow: true,
+            showCode: true,
+            time: 0,
+            introTime: 0,
+            rotY: 0,
+            codeScroll: 0,
+            lastTs: 0,
+            burstFired: false,
+            envelopeOpened: false
+          };
+
+          const PINE_SHADES = ["#0b4628", "#0f5a34", "#15803d", "#16a34a", "#22c55e", "#4ade80"];
+          const ORNAMENT_COLORS = ["red", "gold", "cyan", "magenta", "white"];
+          const ORNAMENT_HEX = {
+            red: "#ff3b6b",
+            gold: "#fde047",
+            cyan: "#22d3ee",
+            magenta: "#e879f9",
+            white: "#ffffff",
+            green: "#4ade80"
+          };
+
+          // Pre-rendered offscreen radial glow sprites (zero ctx.shadowBlur)
+          function makeGlowSprite(rgb, size) {
+            const off = document.createElement("canvas");
+            off.width = size;
+            off.height = size;
+            const g = off.getContext("2d");
+            if (!g) return off;
+            const half = size * 0.5;
+            const grad = g.createRadialGradient(half, half, 0, half, half, half);
+            grad.addColorStop(0, "rgba(" + rgb + ", 0.92)");
+            grad.addColorStop(0.35, "rgba(" + rgb + ", 0.36)");
+            grad.addColorStop(1, "rgba(" + rgb + ", 0)");
+            g.fillStyle = grad;
+            g.fillRect(0, 0, size, size);
+            return off;
+          }
+
+          const glowSprites = {
+            green: makeGlowSprite("74, 222, 128", 48),
+            gold: makeGlowSprite("253, 224, 71", 48),
+            red: makeGlowSprite("255, 59, 107", 48),
+            cyan: makeGlowSprite("34, 211, 238", 48),
+            magenta: makeGlowSprite("232, 121, 249", 48),
+            white: makeGlowSprite("255, 255, 255", 48),
+            star: makeGlowSprite("250, 204, 21", 96)
+          };
+
+          const PYTHON_LINES = [
+            "import math, time, sys",
+            "LETTER = \"X\"",
+            "FOV = 460.0",
+            "def project_3d(x, y, z, angle):",
+            "    ca, sa = math.cos(angle), math.sin(angle)",
+            "    rx = x * ca - z * sa",
+            "    rz = x * sa + z * ca",
+            "    s = FOV / (FOV + rz + 140.0)",
+            "    return rx * s, y * s, s, rz",
+            "def build_tree(levels=18):",
+            "    nodes = []",
+            "    for i in range(levels * 22):",
+            "        u = i / float(levels * 22)",
+            "        theta = i * 2.3999632",
+            "        r = (1.0 - u * 0.96) * 145.0",
+            "        y = (0.5 - u) * 280.0",
+            "        nodes.append((math.cos(theta)*r, y, math.sin(theta)*r))",
+            "    return nodes",
+            "def garland_wave(u, t):",
+            "    return 0.5 + 0.5 * math.sin(u * 26.0 + t * 4.4)",
+            "while True:",
+            "    angle += dt * 0.65",
+            "    render_frame(angle)",
+            "    time.sleep(1 / 60)",
+            ""
+          ];
+
+          let coneNodes = [];
+          let trunkNodes = [];
+          let presents = [];
+          let snowFlakes = [];
+          let sparkles = [];
+          const drawList = [];
+
+          function rand(seed) {
+            const v = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+            return v - Math.floor(v);
+          }
+
+          function clamp01(v) {
+            return v < 0 ? 0 : (v > 1 ? 1 : v);
+          }
+
+          function easeOutCubic(t) {
+            const c = clamp01(t);
+            return 1 - Math.pow(1 - c, 3);
+          }
+
+          function easeOutBack(t) {
+            const c = clamp01(t);
+            const c1 = 1.70158;
+            const c3 = c1 + 1;
+            return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+          }
+
+          function buildTreeGeometry() {
+            coneNodes = [];
+            trunkNodes = [];
+            presents = [];
+
+            const levels = state.treeLevels;
+            const treeH = 240 + (levels - 12) * 13;
+            const maxR = treeH * 0.44;
+            const halfH = treeH * 0.5;
+
+            const count = levels * 22;
+            for (let i = 0; i < count; i++) {
+              const u = i / count;
+              const rNoise = rand(i * 13.7 + 1);
+              const y = halfH - u * treeH;
+              const wave = 1 + 0.08 * Math.sin(u * Math.PI * 10);
+              const radius = (1 - u * 0.96) * maxR * wave * (0.86 + rNoise * 0.18);
+              const theta = i * 2.3999632;
+
+              const isOrn = u < 0.92 && rand(i * 29.3 + 7) < 0.15;
+              const ornKey = isOrn ? ORNAMENT_COLORS[Math.floor(rand(i * 5.1) * ORNAMENT_COLORS.length)] : "green";
+              const shadeIdx = Math.min(PINE_SHADES.length - 1, Math.floor((0.15 + u * 0.45 + rNoise * 0.4) * PINE_SHADES.length));
+
+              coneNodes.push({
+                kind: isOrn ? "ornament" : "pine",
+                x: Math.cos(theta) * radius,
+                y: y,
+                z: Math.sin(theta) * radius,
+                u: u,
+                sizeMul: isOrn ? 1.18 : 0.95 + rNoise * 0.2,
+                color: isOrn ? ORNAMENT_HEX[ornKey] : PINE_SHADES[shadeIdx],
+                spriteKey: ornKey,
+                phase: rand(i * 19.1) * Math.PI * 2,
+                freq: 2.2 + rand(i * 31.4) * 3.0
+              });
+            }
+
+            const garlandCount = Math.floor(levels * 8.5);
+            const turns = 4.6;
+            for (let ribbon = 0; ribbon < 2; ribbon++) {
+              const isGold = ribbon === 1;
+              for (let i = 0; i < garlandCount; i++) {
+                const u = i / garlandCount;
+                const y = halfH - u * (treeH * 0.95);
+                const radius = (1 - u * 0.94) * maxR * 1.05;
+                const theta = u * Math.PI * 2 * turns + ribbon * Math.PI;
+                coneNodes.push({
+                  kind: "garland",
+                  isGold: isGold,
+                  x: Math.cos(theta) * radius,
+                  y: y,
+                  z: Math.sin(theta) * radius,
+                  u: u,
+                  sizeMul: isGold ? 0.92 : 1.05,
+                  color: isGold ? ORNAMENT_HEX.gold : ORNAMENT_HEX.red,
+                  spriteKey: isGold ? "gold" : "red",
+                  phase: u * 18.0 + ribbon * Math.PI,
+                  freq: 4.2
+                });
+              }
+            }
+
+            const trunkR = maxR * 0.14;
+            for (let row = 0; row < 4; row++) {
+              const y = halfH + 4 + row * 10;
+              for (let col = 0; col < 8; col++) {
+                const a = (col / 8) * Math.PI * 2;
+                trunkNodes.push({
+                  x: Math.cos(a) * trunkR,
+                  y: y,
+                  z: Math.sin(a) * trunkR,
+                  color: row % 2 === 0 ? "#92400e" : "#b45309"
+                });
+              }
+            }
+
+            const pDefs = [
+              { angle: 0.35, dist: maxR * 0.62, w: 30, h: 24, box: "#e11d48", ribbon: "#fde047" },
+              { angle: 1.9, dist: maxR * 0.72, w: 26, h: 20, box: "#0284c7", ribbon: "#f8fafc" },
+              { angle: 3.3, dist: maxR * 0.58, w: 32, h: 26, box: "#9333ea", ribbon: "#4ade80" },
+              { angle: 4.9, dist: maxR * 0.66, w: 24, h: 19, box: "#f59e0b", ribbon: "#fef2f2" }
+            ];
+            presents = pDefs.map(function (p, i) {
+              return {
+                angle: p.angle,
+                dist: p.dist,
+                w: p.w,
+                h: p.h,
+                box: p.box,
+                ribbon: p.ribbon,
+                y: halfH + 34,
+                delay: 2.5 + i * 0.14
+              };
+            });
+          }
+
+          function initSnow() {
+            snowFlakes = [];
+            const total = Math.min(150, Math.max(70, Math.floor(state.w / 10)));
+            for (let i = 0; i < total; i++) {
+              const depth = Math.random();
+              snowFlakes.push({
+                x: Math.random() * state.w,
+                y: Math.random() * state.h,
+                depth: depth,
+                r: 0.7 + depth * 2.8,
+                vy: 16 + depth * 42,
+                vx: -6 + Math.random() * 12,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.16 + depth * 0.55
+              });
+            }
+          }
+
+          function spawnStarBurst() {
+            sparkles = [];
+            for (let i = 0; i < 42; i++) {
+              const a = Math.random() * Math.PI * 2;
+              const sp = 35 + Math.random() * 135;
+              sparkles.push({
+                x: 0,
+                y: 0,
+                vx: Math.cos(a) * sp,
+                vy: Math.sin(a) * sp - 16,
+                life: 1,
+                decay: 0.8 + Math.random() * 0.6,
+                size: 1.4 + Math.random() * 2.6,
+                color: Math.random() < 0.6 ? "#fef08a" : "#ffffff"
+              });
+            }
+          }
+
+          function resize() {
+            state.w = window.innerWidth || 1280;
+            state.h = window.innerHeight || 720;
+            state.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            canvas.width = Math.max(1, Math.floor(state.w * state.dpr));
+            canvas.height = Math.max(1, Math.floor(state.h * state.dpr));
+            ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+            initSnow();
+          }
+
+          function project3D(x, y, z, angle, fov, camDist) {
+            const ca = Math.cos(angle);
+            const sa = Math.sin(angle);
+            const rx = x * ca - z * sa;
+            const rz = x * sa + z * ca;
+            const scale = fov / Math.max(120, fov + rz + camDist);
+            return { px: rx * scale, py: y * scale, scale: scale, depth: rz };
+          }
+
+          function drawRoundRect(x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+          }
+
+          function drawCodeBackdrop() {
+            if (!state.showCode) return;
+            ctx.save();
+            const fSize = state.w < 640 ? 10 : 12;
+            const lh = fSize * 1.55;
+            ctx.font = "500 " + fSize + "px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+
+            const blockH = PYTHON_LINES.length * lh;
+            const startY = -(state.codeScroll % blockH);
+            const cols = state.w > 960 ? [28, state.w * 0.68] : [18];
+
+            for (let c = 0; c < cols.length; c++) {
+              const cx = cols[c];
+              for (let rep = 0; rep < 3; rep++) {
+                const by = startY + rep * blockH;
+                if (by > state.h) break;
+                for (let i = 0; i < PYTHON_LINES.length; i++) {
+                  const y = by + i * lh;
+                  if (y < -lh || y > state.h + lh) continue;
+                  const line = PYTHON_LINES[i];
+                  if (line.indexOf("def ") === 0 || line.indexOf("import ") === 0 || line.indexOf("while ") === 0) {
+                    ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
+                  } else {
+                    ctx.fillStyle = "rgba(148, 163, 184, 0.09)";
+                  }
+                  ctx.fillText(line, cx, y);
+                }
+              }
+            }
+            ctx.restore();
+          }
+
+          function drawSnow() {
+            if (!state.showSnow) return;
+            ctx.save();
+            for (let i = 0; i < snowFlakes.length; i++) {
+              const f = snowFlakes[i];
+              if (f.depth > 0.65) {
+                const grad = ctx.createRadialGradient(f.x, f.y, 0.2, f.x, f.y, f.r * 2.1);
+                grad.addColorStop(0, "rgba(241, 245, 249, " + f.alpha + ")");
+                grad.addColorStop(1, "rgba(186, 230, 253, 0)");
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r * 2.1, 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                ctx.fillStyle = "rgba(226, 232, 240, " + f.alpha + ")";
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
+
+          function drawStar(cx, targetY, scaleUnit) {
+            const dropT = clamp01(state.introTime / 0.72);
+            if (dropT <= 0) return;
+            const y = targetY - (1 - easeOutBack(dropT)) * 90;
+            const pulse = 0.88 + Math.sin(state.time * 3.8) * 0.12;
+            const appear = easeOutCubic(clamp01(state.introTime / 0.4));
+
+            ctx.save();
+            ctx.translate(cx, y);
+            ctx.globalCompositeOperation = "lighter";
+            const bs = 92 * scaleUnit * pulse * appear;
+            ctx.drawImage(glowSprites.star, -bs * 0.5, -bs * 0.5, bs, bs);
+
+            for (let i = 0; i < sparkles.length; i++) {
+              const s = sparkles[i];
+              ctx.globalAlpha = Math.max(0, s.life);
+              ctx.fillStyle = s.color;
+              ctx.beginPath();
+              ctx.arc(s.x, s.y, s.size * s.life, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = appear;
+            ctx.font = "800 " + Math.round(30 * scaleUnit * appear) + "px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#fef9c3";
+            ctx.fillText("\u2605", 0, 0);
+            ctx.restore();
+          }
+
+          function render() {
+            ctx.clearRect(0, 0, state.w, state.h);
+
+            drawCodeBackdrop();
+            drawSnow();
+
+            const scaleUnit = Math.min(1.22, Math.max(0.58, Math.min(state.w / 760, state.h / 560)));
+            const cx = state.w * 0.5;
+            const cy = state.h * 0.43;
+            const fov = 460;
+            const camDist = 140;
+
+            const treeH = (240 + (state.treeLevels - 12) * 13) * scaleUnit;
+            const maxR = treeH * 0.44;
+            const halfH = treeH * 0.5;
+
+            const floorY = cy + halfH + 34 * scaleUnit;
+            const floorReveal = easeOutCubic(clamp01((state.introTime - 0.6) / 1.1));
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            const fGrad = ctx.createRadialGradient(cx, floorY, 4, cx, floorY, maxR * 1.45);
+            fGrad.addColorStop(0, "rgba(16, 185, 129, " + (0.24 * floorReveal) + ")");
+            fGrad.addColorStop(1, "rgba(6, 9, 19, 0)");
+            ctx.fillStyle = fGrad;
+            ctx.beginPath();
+            ctx.ellipse(cx, floorY, maxR * 1.45, 20 * scaleUnit, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            let drawCount = 0;
+            function pushSlot(kind, px, py, depth, scale, color, alpha, ref) {
+              let slot = drawList[drawCount];
+              if (!slot) {
+                slot = {};
+                drawList.push(slot);
+              }
+              slot.kind = kind;
+              slot.px = px;
+              slot.py = py;
+              slot.depth = depth;
+              slot.scale = scale;
+              slot.color = color;
+              slot.alpha = alpha;
+              slot.ref = ref || null;
+              drawCount++;
+            }
+
+            const foliageProg = clamp01((state.introTime - 0.45) / 1.55);
+            const garlandProg = clamp01((state.introTime - 1.55) / 1.15);
+            const trunkProg = easeOutCubic(clamp01((state.introTime - 0.45) / 0.7));
+
+            if (trunkProg > 0.01) {
+              for (let i = 0; i < trunkNodes.length; i++) {
+                const t = trunkNodes[i];
+                const p = project3D(t.x * scaleUnit, t.y * scaleUnit, t.z * scaleUnit, state.rotY, fov, camDist);
+                pushSlot("trunk", cx + p.px, cy + p.py, p.depth, p.scale * scaleUnit, t.color, trunkProg, null);
+              }
+            }
+
+            for (let i = 0; i < coneNodes.length; i++) {
+              const n = coneNodes[i];
+              let reveal = 1;
+              if (n.kind === "garland") {
+                const target = 1 - n.u;
+                reveal = clamp01((garlandProg * 1.25 - target) / 0.25);
+                if (reveal <= 0) continue;
+              } else {
+                reveal = clamp01((foliageProg * 1.22 - n.u) / 0.22);
+                if (reveal <= 0) continue;
+              }
+              const p = project3D(n.x * scaleUnit, n.y * scaleUnit, n.z * scaleUnit, state.rotY, fov, camDist);
+              pushSlot(n.kind, cx + p.px, cy + p.py, p.depth, p.scale * scaleUnit * n.sizeMul * easeOutBack(reveal), n.color, reveal, n);
+            }
+
+            for (let i = 0; i < presents.length; i++) {
+              const pr = presents[i];
+              const popT = clamp01((state.introTime - pr.delay) / 0.5);
+              if (popT <= 0) continue;
+              const p = project3D(
+                Math.cos(pr.angle) * pr.dist * scaleUnit,
+                pr.y * scaleUnit,
+                Math.sin(pr.angle) * pr.dist * scaleUnit,
+                state.rotY,
+                fov,
+                camDist
+              );
+              pushSlot("present", cx + p.px, cy + p.py, p.depth, p.scale * scaleUnit * easeOutBack(popT), pr.box, clamp01(popT * 1.4), pr);
+            }
+
+            drawList.length = drawCount;
+            drawList.sort(function (a, b) { return b.depth - a.depth; });
+
+            const ch = (state.letter || "X").trim() || "X";
+
+            ctx.save();
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            for (let i = 0; i < drawCount; i++) {
+              const it = drawList[i];
+              const depthNorm = clamp01(1 - (it.depth + maxR) / (maxR * 2));
+              const fade = 0.24 + depthNorm * 0.76;
+
+              if (it.kind === "present") {
+                const pw = it.ref.w * it.scale;
+                const ph = it.ref.h * it.scale;
+                ctx.globalCompositeOperation = "source-over";
+                ctx.globalAlpha = it.alpha * (0.48 + depthNorm * 0.52);
+                ctx.fillStyle = it.color;
+                drawRoundRect(it.px - pw * 0.5, it.py - ph, pw, ph, 4 * it.scale);
+                ctx.fill();
+                ctx.fillStyle = it.ref.ribbon;
+                ctx.fillRect(it.px - pw * 0.11, it.py - ph, pw * 0.22, ph);
+                ctx.fillRect(it.px - pw * 0.5, it.py - ph * 0.56, pw, ph * 0.18);
+                continue;
+              }
+
+              const fontSize = Math.max(7, Math.round(14.5 * it.scale));
+              ctx.font = "700 " + fontSize + "px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+
+              if (it.kind === "trunk" || it.kind === "pine") {
+                ctx.globalCompositeOperation = "source-over";
+                ctx.globalAlpha = it.alpha * fade * 0.92;
+                ctx.fillStyle = it.color;
+                ctx.fillText(ch, it.px, it.py);
+              } else if (it.kind === "ornament") {
+                const tw = 0.5 + 0.5 * Math.sin(state.time * it.ref.freq + it.ref.phase);
+                ctx.globalCompositeOperation = "lighter";
+                if (depthNorm > 0.35) {
+                  const sprite = glowSprites[it.ref.spriteKey];
+                  const ss = fontSize * (1.8 + tw * 0.9);
+                  ctx.globalAlpha = it.alpha * fade * (0.35 + tw * 0.42);
+                  ctx.drawImage(sprite, it.px - ss * 0.5, it.py - ss * 0.5, ss, ss);
+                }
+                ctx.globalAlpha = it.alpha * fade * (0.55 + tw * 0.45);
+                ctx.fillStyle = it.color;
+                ctx.fillText(ch, it.px, it.py);
+              } else if (it.kind === "garland") {
+                const wave = 0.5 + 0.5 * Math.sin(it.ref.u * 26.0 + state.time * 4.4 + (it.ref.isGold ? Math.PI : 0));
+                ctx.globalCompositeOperation = "lighter";
+                if (depthNorm > 0.3) {
+                  const sprite = glowSprites[it.ref.spriteKey];
+                  const ss = fontSize * (1.7 + wave * 0.85);
+                  ctx.globalAlpha = it.alpha * fade * (0.3 + wave * 0.42);
+                  ctx.drawImage(sprite, it.px - ss * 0.5, it.py - ss * 0.5, ss, ss);
+                }
+                ctx.globalAlpha = it.alpha * fade * (0.5 + wave * 0.5);
+                ctx.fillStyle = it.color;
+                ctx.fillText(ch, it.px, it.py);
+              }
+            }
+            ctx.restore();
+
+            drawStar(cx, cy - halfH - 18 * scaleUnit, scaleUnit);
+
+            const msg = (state.message || "").trim();
+            if (msg && state.introTime > 2.55) {
+              const tp = clamp01((state.introTime - 2.55) / 0.95);
+              const shown = msg.slice(0, Math.ceil(tp * msg.length));
+              const cursor = tp < 1 && Math.floor(state.time * 4) % 2 === 0 ? "_" : "";
+              const pulse = 0.82 + Math.sin(state.time * 2.4) * 0.18;
+
+              ctx.save();
+              ctx.font = "700 " + Math.max(13, Math.round(19 * scaleUnit)) + "px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.globalAlpha = pulse;
+              ctx.fillStyle = "#fef9c3";
+              ctx.fillText(shown + cursor, cx, cy + halfH + 54 * scaleUnit);
+              ctx.restore();
+            }
+          }
+
+          function updateStageText() {
+            if (!stageText) return;
+            const t = state.introTime;
+            if (t < 0.6) stageText.textContent = "\u2022 01 star_drop";
+            else if (t < 1.8) stageText.textContent = "\u2022 02 build_cone";
+            else if (t < 2.6) stageText.textContent = "\u2022 03 sweep_garlands";
+            else if (t < 3.5) stageText.textContent = "\u2022 04 presents_and_msg";
+            else stageText.textContent = "\u2022 3d_spin";
+          }
+
+          function frame(ts) {
+            try {
+              if (!state.lastTs) state.lastTs = ts;
+              const dt = Math.min((ts - state.lastTs) * 0.001, 0.05);
+              state.lastTs = ts;
+
+              state.time += dt;
+              state.introTime += dt;
+              state.rotY += dt * 0.65 * state.speed;
+              state.codeScroll += dt * 22;
+
+              if (!state.burstFired && state.introTime >= 0.42) {
+                state.burstFired = true;
+                spawnStarBurst();
+              }
+
+              for (let i = sparkles.length - 1; i >= 0; i--) {
+                const s = sparkles[i];
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                s.vy += 45 * dt;
+                s.life -= s.decay * dt;
+                if (s.life <= 0) sparkles.splice(i, 1);
+              }
+
+              if (state.showSnow) {
+                for (let i = 0; i < snowFlakes.length; i++) {
+                  const f = snowFlakes[i];
+                  f.y += f.vy * dt;
+                  f.x += (f.vx + Math.sin(state.time * 0.9 + f.phase) * 10) * dt;
+                  if (f.y > state.h + 10) {
+                    f.y = -10;
+                    f.x = Math.random() * state.w;
+                  }
+                  if (f.x < -10) f.x = state.w + 10;
+                  if (f.x > state.w + 10) f.x = -10;
+                }
+              }
+
+              updateStageText();
+              render();
+            } catch (frameErr) {
+              // Keep animation loop alive even if a single frame encounters an issue
+            }
+            requestAnimationFrame(frame);
+          }
+
+          // ===================================================================
+          // USERNAME UNLOCK & 3D ENVELOPE WISH CARD LOGIC
+          // ===================================================================
+          function setEnvelopeOpened(opened) {
+            state.envelopeOpened = opened;
+            if (envelope) envelope.classList.toggle("is-opened", opened);
+            if (overlayHint) {
+              overlayHint.textContent = opened
+                ? "Your personalized wish card is open"
+                : "Click the golden wax seal to open your card";
+            }
+          }
+
+          function showUnlockStep() {
+            setEnvelopeOpened(false);
+            if (unlockFeedback) unlockFeedback.classList.remove("is-visible");
+            if (unlockCard) unlockCard.classList.remove("is-hidden");
+            if (envelopeView) envelopeView.classList.add("is-hidden");
+            if (usernameInput) {
+              setTimeout(function () { usernameInput.focus(); }, 80);
+            }
+          }
+
+          function showEnvelopeFor(recipientTitle, envelopeSubtitle, messageText) {
+            if (cardRecipient) cardRecipient.textContent = recipientTitle;
+            if (cardMessage) cardMessage.textContent = messageText;
+            if (cardSender) cardSender.textContent = WISH_CARD_CONFIG.sender;
+            if (cardDate) cardDate.textContent = WISH_CARD_CONFIG.signatureDate;
+            if (envToLabel) envToLabel.textContent = envelopeSubtitle;
+
+            setEnvelopeOpened(false);
+            if (unlockCard) unlockCard.classList.add("is-hidden");
+            if (envelopeView) envelopeView.classList.remove("is-hidden");
+          }
+
+          function handleUnlockSubmit() {
+            const raw = usernameInput ? usernameInput.value : "";
+            const cleaned = raw.trim().replace(/^@+/, "").toLowerCase();
+            if (!cleaned) {
+              if (unlockFeedback) unlockFeedback.classList.add("is-visible");
+              return;
+            }
+            const matched = FOLLOWERS_MAP.get(cleaned);
+            if (matched) {
+              if (unlockFeedback) unlockFeedback.classList.remove("is-visible");
+              showEnvelopeFor(
+                "Dear @" + matched + ",",
+                "For: @" + matched,
+                getWishForUsername(matched)
+              );
+            } else {
+              if (unlockFeedback) unlockFeedback.classList.add("is-visible");
+            }
+          }
+
+          function openOverlay() {
+            if (!envelopeOverlay) return;
+            showUnlockStep();
+            envelopeOverlay.classList.add("is-open-overlay");
+            envelopeOverlay.setAttribute("aria-hidden", "false");
+          }
+
+          function closeOverlay() {
+            if (!envelopeOverlay) return;
+            envelopeOverlay.classList.remove("is-open-overlay");
+            envelopeOverlay.setAttribute("aria-hidden", "true");
+          }
+
+          // ===================================================================
+          // EVENT LISTENERS (All null-checked)
+          // ===================================================================
+          if (letterInput) {
+            letterInput.addEventListener("input", function (e) {
+              const val = e.target.value;
+              state.letter = val.length > 0 ? val.slice(-1) : "X";
+              if (val.length > 1) e.target.value = state.letter;
+            });
+          }
+
+          if (heightSlider) {
+            heightSlider.addEventListener("input", function (e) {
+              state.treeLevels = parseInt(e.target.value, 10) || 18;
+              if (heightVal) heightVal.textContent = String(state.treeLevels);
+              buildTreeGeometry();
+            });
+          }
+
+          if (speedSlider) {
+            speedSlider.addEventListener("input", function (e) {
+              const parsed = parseFloat(e.target.value);
+              state.speed = isNaN(parsed) ? 1.0 : parsed;
+              if (speedVal) speedVal.textContent = state.speed.toFixed(1) + "x";
+            });
+          }
+
+          if (messageInput) {
+            messageInput.addEventListener("input", function (e) {
+              state.message = e.target.value;
+            });
+          }
+
+          if (snowToggleBtn) {
+            snowToggleBtn.addEventListener("click", function () {
+              state.showSnow = !state.showSnow;
+              snowToggleBtn.classList.toggle("is-off", !state.showSnow);
+              snowToggleBtn.textContent = state.showSnow ? "\u2744 Snow" : "\u2744 Snow Off";
+            });
+          }
+
+          if (codeToggleBtn) {
+            codeToggleBtn.addEventListener("click", function () {
+              state.showCode = !state.showCode;
+              codeToggleBtn.classList.toggle("is-off", !state.showCode);
+              codeToggleBtn.textContent = state.showCode ? "</> Code BG" : "</> Code Off";
+            });
+          }
+
+          if (replayIntroBtn) {
+            replayIntroBtn.addEventListener("click", function () {
+              state.introTime = 0;
+              state.burstFired = false;
+              sparkles = [];
+            });
+          }
+
+          if (openWishBtn) openWishBtn.addEventListener("click", openOverlay);
+          if (closeOverlayBtn) closeOverlayBtn.addEventListener("click", closeOverlay);
+          if (unlockCloseBtn) unlockCloseBtn.addEventListener("click", closeOverlay);
+          if (tryAnotherBtn) tryAnotherBtn.addEventListener("click", showUnlockStep);
+          if (unlockBtn) unlockBtn.addEventListener("click", handleUnlockSubmit);
+
+          if (usernameInput) {
+            usernameInput.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleUnlockSubmit();
+              }
+            });
+            usernameInput.addEventListener("input", function () {
+              if (unlockFeedback) unlockFeedback.classList.remove("is-visible");
+            });
+          }
+
+          if (openDefaultWishBtn) {
+            openDefaultWishBtn.addEventListener("click", function () {
+              showEnvelopeFor(
+                WISH_CARD_CONFIG.defaultRecipient,
+                "For: A Special Friend",
+                WISH_CARD_CONFIG.defaultMessage
+              );
+            });
+          }
+
+          if (envelopeOverlay) {
+            envelopeOverlay.addEventListener("click", function (e) {
+              if (e.target === envelopeOverlay) closeOverlay();
+            });
+          }
+
+          if (waxSealBtn) {
+            waxSealBtn.addEventListener("click", function (e) {
+              e.stopPropagation();
+              setEnvelopeOpened(true);
+            });
+          }
+
+          if (envelope) {
+            envelope.addEventListener("click", function (e) {
+              if (!state.envelopeOpened && (!wishCard || !wishCard.contains(e.target))) {
+                setEnvelopeOpened(true);
+              }
+            });
+            envelope.addEventListener("keydown", function (e) {
+              if ((e.key === "Enter" || e.key === " ") && !state.envelopeOpened) {
+                e.preventDefault();
+                setEnvelopeOpened(true);
+              }
+            });
+          }
+
+          if (wishCard) {
+            wishCard.addEventListener("click", function (e) {
+              e.stopPropagation();
+            });
+          }
+
+          if (replayEnvelopeBtn) {
+            replayEnvelopeBtn.addEventListener("click", function () {
+              setEnvelopeOpened(false);
+              setTimeout(function () { setEnvelopeOpened(true); }, 650);
+            });
+          }
+
+          if (copyWishBtn) {
+            copyWishBtn.addEventListener("click", function () {
+              const r = cardRecipient ? cardRecipient.textContent.trim() : WISH_CARD_CONFIG.defaultRecipient;
+              const m = cardMessage ? cardMessage.textContent.trim() : WISH_CARD_CONFIG.defaultMessage;
+              const s = cardSender ? cardSender.textContent.trim() : WISH_CARD_CONFIG.sender;
+              const text = r + "\n\n" + m + "\n\n" + s;
+              const ta = document.createElement("textarea");
+              ta.value = text;
+              ta.setAttribute("readonly", "");
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              try {
+                document.execCommand("copy");
+                if (copyToast) {
+                  copyToast.classList.add("show");
+                  setTimeout(function () { copyToast.classList.remove("show"); }, 2200);
+                }
+              } catch (copyErr) {
+                // Ignore clipboard errors in restricted iframes
+              }
+              document.body.removeChild(ta);
+            });
+          }
+
+          window.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && envelopeOverlay && envelopeOverlay.classList.contains("is-open-overlay")) {
+              closeOverlay();
+            }
+          });
+
+          window.addEventListener("resize", resize);
+
+          // Immediate startup resize, geometry build, and RAF loop
+          buildTreeGeometry();
+          resize();
+          requestAnimationFrame(frame);
+        } catch (initErr) {
+          // Safe fallback so no error prevents rendering
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
